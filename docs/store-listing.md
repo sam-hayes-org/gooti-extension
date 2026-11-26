@@ -110,14 +110,25 @@ Fixed
 - Activity shows the reason when a bunker refuses a request.
 ```
 
-### Release notes (next version, proposed 2026-11-25)
+### Release notes 2.2.0 (proposed 2026-11-25)
+
+Firefox Add-ons:
 
 ```
 New
-- Firefox for Android (Firefox 128 or later). What opens as a small window on desktop (unlock, choosing an identity, permission prompts) opens as a tab there and closes when you answer. Closing the tab without a choice refuses the request once. The toolbar popup fills the screen; swipe back or tap Back to close it. Prompts now fit small screens.
+- Gooti now runs on your phone, in Firefox for Android (Firefox 128 or later), with the same identities and backup. What opens as a small window on desktop (unlock, choosing an identity, permission prompts) opens as a tab there and closes when you answer. Closing the tab without a choice refuses the request once. The toolbar popup fills the screen; swipe back or tap Back to close it. Prompts now fit small screens.
 
 Changed
 - Switching between Identities, Sites, Activity, Settings and Info no longer adds browser history entries, so Back leaves the popup.
+- New name in the add-on list: "Gooti – Nostr Signer, Identities & Backup". Same add-on, same identities.
+```
+
+Chrome Web Store (without the Android entry, which does not apply there):
+
+```
+Changed
+- Switching between Identities, Sites, Activity, Settings and Info no longer adds browser history entries, so Back leaves the popup.
+- New name in the add-on list: "Gooti – Nostr Signer, Identities & Backup". Same add-on, same identities.
 ```
 
 ### Notes to reviewer (2.1.0)
@@ -134,8 +145,8 @@ https://chromewebstore.google.com/detail/gooti/cpcnmacmpalecmijkbcajanpdlcgjpgj
 
 Chrome takes the name and summary from the manifest (`projects/chrome/public/manifest.json`), so they
 change only with a new version's zip. Live with 2.1.0: `Gooti - Nostr Identity Manager & Signer`, summary
-`Manage and switch between multiple identities while interacting with Nostr apps`. In the manifest for the
-next release (summary at most 132 characters):
+`Manage and switch between multiple identities while interacting with Nostr apps`. In the manifest for
+2.2.0 (summary at most 132 characters):
 
 - Name: `Gooti – Nostr Signer, Identities & Backup`
 - Summary: `Nostr signer (NIP-07): an identity per site, one encrypted backup for every device, keys on Gooti Desktop or a bunker.`
