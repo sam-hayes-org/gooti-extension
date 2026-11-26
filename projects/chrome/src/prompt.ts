@@ -3,6 +3,7 @@ import {
   avatarCells,
   bunkerSiteQuestionLabel,
   BunkerSiteQuestion,
+  closeGootiPage,
   colorForPubkey,
   fillPermissionCard,
   Nip07Method,
@@ -179,7 +180,7 @@ function showNotice(which: 'desktop' | 'bunker' | 'disconnected' | 'allow') {
   if (actions) {
     actions.hidden = false;
   }
-  document.getElementById('noticeOkButton')?.addEventListener('click', () => window.close());
+  document.getElementById('noticeOkButton')?.addEventListener('click', () => void closeGootiPage());
 }
 
 /** "Connect again": the background asks Gooti Desktop, and this window shows the code to look for. */
@@ -281,8 +282,11 @@ function deliver(response: PromptResponse) {
     response,
   };
 
-  browser.runtime.sendMessage(message);
-  window.close();
+  // Close only after the background has the answer: on Firefox for Android this page is a tab,
+  // and a tab that closes first counts as closed without a choice.
+  void Promise.resolve(browser.runtime.sendMessage(message))
+    .catch(() => undefined)
+    .finally(() => void closeGootiPage());
 }
 
 // Closing the window without a choice fails this request once.

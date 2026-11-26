@@ -53,38 +53,7 @@ import {
   recordActivity,
 } from '../activity/log';
 import { GOOTI_META_DATA_KEY } from '../services/storage/types';
-
-async function createPopupWindow(
-  backgroundCommon: BackgroundCommon,
-  options: {
-    url: string;
-    type: 'popup';
-    width: number;
-    height: number;
-    left: number;
-    top: number;
-    focused: true;
-  },
-) {
-  try {
-    return await browser.windows.create(options);
-  } catch (error) {
-    const detail = error instanceof Error ? error.message : '';
-    if (!detail.includes('visible screen space')) {
-      throw error;
-    }
-    backgroundCommon.debug(
-      'Popup bounds were off screen. Opening without a position.',
-    );
-    return await browser.windows.create({
-      url: options.url,
-      type: options.type,
-      width: options.width,
-      height: options.height,
-      focused: true,
-    });
-  }
-}
+import { GootiPages, defaultGootiPages } from './gooti-pages';
 
 function publicKeyOf(identity: Identity_DECRYPTED): string {
   if (identity.pubkey) {
@@ -512,7 +481,16 @@ export function forgetSilenceNotices(): void {
  * A small window saying why a site's request failed, since the site may not show the error. For
  * this browser and Gooti Desktop it names the site and the identity, and offers to connect again.
  */
-function showSilenceNotice(which: SilentFailure, host?: string, nick?: string): void {
+function showSilenceNotice(
+  pages: GootiPages,
+  which: SilentFailure,
+  host?: string,
+  nick?: string,
+): void {
+  if (pages.asTabs) {
+    // A tab that opens by itself on a phone is worse than the site's error; Activity has the reason.
+    return;
+  }
   const now = Date.now();
   const kind = which === 'disconnected' || which === 'allow' ? 'browser' : which;
   const last = lastSilenceNotice.get(kind);
@@ -544,6 +522,7 @@ function showSilenceNotice(which: SilentFailure, host?: string, nick?: string): 
 export const initializeBackground = (
   backgroundCommon: BackgroundCommon,
   forwarder: BunkerForwarder = defaultBunkerForwarder,
+  pages: GootiPages = defaultGootiPages(backgroundCommon),
 ) => {
   watchToolbarLock();
 
@@ -591,6 +570,8 @@ export const initializeBackground = (
     ready: boolean;
     closed: boolean;
     settling: boolean;
+    /** The tab of the site that asked first, shown again when a card tab closes. */
+    siteTabId?: number;
   }
 
   const liveCards = new Map<string, LiveCard>();
@@ -630,7 +611,7 @@ export const initializeBackground = (
     return run;
   };
 
-  const openUnlockWindow = (host: string): Promise<void> => {
+  const openUnlockWindow = (host: string, siteTabId?: number): Promise<void> => {
     return new Promise<void>((resolve, reject) => {
       const id = crypto.randomUUID();
       openIndexPrompts.set(id, {
@@ -644,18 +625,33 @@ export const initializeBackground = (
         `Opening extension window from background: ${popupUrl}`,
       );
 
-      const width = 475;
-      const height = 600;
-      backgroundCommon
-        .getPosition(width, height)
-        .then((bounds) =>
-          createPopupWindow(backgroundCommon, {
-            url: popupUrl,
-            type: 'popup',
-            focused: true,
-            ...bounds,
-          }),
-        )
+      pages
+        .open({
+          id,
+          url: popupUrl,
+          width: 475,
+          height: 600,
+          siteTabId,
+          // A closed tab answers like the window does when it closes: bound or dismissed.
+          onClosed: () => {
+            const indexPrompt = openIndexPrompts.get(id);
+            if (!indexPrompt) {
+              return;
+            }
+            openIndexPrompts.delete(id);
+            void backgroundCommon.getBrowserSessionData().then(
+              (session) => {
+                if (identityForSite(session, host)) {
+                  indexPrompt.resolve('unlocked');
+                } else {
+                  backgroundCommon.debug('Unlock tab closed before this site had an identity.');
+                  indexPrompt.reject(new Error(UNLOCK_DISMISSED));
+                }
+              },
+              (error: unknown) => indexPrompt.reject(error),
+            );
+          },
+        })
         .catch((error: unknown) => {
           openIndexPrompts.delete(id);
           const detail = error instanceof Error ? error.message : 'unknown';
@@ -665,12 +661,12 @@ export const initializeBackground = (
     });
   };
 
-  const waitForUnlock = (host: string): Promise<void> => {
+  const waitForUnlock = (host: string, siteTabId?: number): Promise<void> => {
     if (pendingUnlock) {
       return pendingUnlock;
     }
 
-    const settled = openUnlockWindow(host).finally(() => {
+    const settled = openUnlockWindow(host, siteTabId).finally(() => {
       if (pendingUnlock === settled) {
         pendingUnlock = null;
       }
@@ -684,6 +680,7 @@ export const initializeBackground = (
     identity: Identity_DECRYPTED,
     req: BackgroundRequestMessage,
     bunkerAsk = false,
+    siteTabId?: number,
   ): Promise<PromptResponse> => {
     const key = permissionPromptKey(req);
     const existing = pendingPermissions.get(key);
@@ -706,18 +703,23 @@ export const initializeBackground = (
       const url = bunkerAsk
         ? `prompt.html?method=${encodeURIComponent(req.method)}&host=${encodeURIComponent(req.host)}&id=${id}&nick=${encodeURIComponent(identity.nick)}&bunker=1&ask=${bunkerSiteQuestion(req.params)}${signer}`
         : `prompt.html?method=${encodeURIComponent(req.method)}&host=${encodeURIComponent(req.host)}&id=${id}&nick=${encodeURIComponent(identity.nick)}&event=${encodeURIComponent(base64Event)}${forwardToBunker ? '&bunker=1' : ''}${signer}`;
-      const width = 375;
-      const height = 600;
-      backgroundCommon
-        .getPosition(width, height)
-        .then((bounds) =>
-          createPopupWindow(backgroundCommon, {
-            type: 'popup',
-            url,
-            focused: true,
-            ...bounds,
-          }),
-        )
+      pages
+        .open({
+          id,
+          url,
+          width: 375,
+          height: 600,
+          siteTabId,
+          // Closing the tab without a choice fails this request once, like closing the window.
+          onClosed: () => {
+            const openPrompt = openPrompts.get(id);
+            if (!openPrompt) {
+              return;
+            }
+            openPrompts.delete(id);
+            openPrompt.resolve('reject-once');
+          },
+        })
         .catch((error: unknown) => {
           openPrompts.delete(id);
           const detail = error instanceof Error ? error.message : 'unknown';
@@ -803,18 +805,20 @@ export const initializeBackground = (
   };
 
   const openCardWindow = (card: LiveCard): void => {
-    const width = 375;
-    const height = 600;
-    backgroundCommon
-      .getPosition(width, height)
-      .then((bounds) =>
-        createPopupWindow(backgroundCommon, {
-          type: 'popup',
-          url: cardWindowUrl(card),
-          focused: true,
-          ...bounds,
-        }),
-      )
+    pages
+      .open({
+        id: card.id,
+        url: cardWindowUrl(card),
+        width: 375,
+        height: 600,
+        siteTabId: card.siteTabId,
+        // Closing the tab without a choice fails the shown requests once, like closing the window.
+        onClosed: () => {
+          if (openCards.get(card.id) === card) {
+            void settleCard(card, 'reject-once');
+          }
+        },
+      })
       .catch((error: unknown) => {
         failCard(card, error);
       });
@@ -827,6 +831,7 @@ export const initializeBackground = (
     host: string,
     bunker: boolean,
     items: CardItem[],
+    siteTabId?: number,
   ): LiveCard => {
     const card: LiveCard = {
       id: crypto.randomUUID(),
@@ -842,6 +847,7 @@ export const initializeBackground = (
       ready: false,
       closed: false,
       settling: false,
+      siteTabId,
     };
     liveCards.set(key, card);
     openCards.set(card.id, card);
@@ -924,6 +930,7 @@ export const initializeBackground = (
         card.host,
         card.bunker,
         rest,
+        card.siteTabId,
       );
     }
   };
@@ -932,6 +939,7 @@ export const initializeBackground = (
     session: BrowserSessionData,
     identity: Identity_DECRYPTED,
     req: BackgroundRequestMessage,
+    siteTabId?: number,
   ): Promise<PromptResponse> => {
     const key = `card\n${req.host}`;
     const bunker =
@@ -946,13 +954,19 @@ export const initializeBackground = (
       });
     }
     return new Promise((resolve, reject) => {
-      startCard(key, session, identity, req.host, bunker, [
-        { req, resolve, reject },
-      ]);
+      startCard(
+        key,
+        session,
+        identity,
+        req.host,
+        bunker,
+        [{ req, resolve, reject }],
+        siteTabId,
+      );
     });
   };
 
-  browser.runtime.onMessage.addListener(async (message: any /*, sender*/) => {
+  browser.runtime.onMessage.addListener(async (message: any, sender: any) => {
     backgroundCommon.debug('Message received');
     const request = message as BackgroundRequestMessage | PromptResponseMessage;
     const nip07 = request as Partial<BackgroundRequestMessage>;
@@ -1042,6 +1056,7 @@ export const initializeBackground = (
         }
 
         openIndexPrompts.delete(message.id);
+        pages.answered(message.id);
         if (message.response === 'locked') {
           backgroundCommon.debug(
             'Unlock window closed before this site had an identity.',
@@ -1055,6 +1070,7 @@ export const initializeBackground = (
         const card = openCards.get(message.id);
         if (card) {
           await settleCard(card, message.response);
+          pages.answered(message.id);
           return;
         }
         const openPrompt = openPrompts.get(message.id);
@@ -1066,12 +1082,16 @@ export const initializeBackground = (
 
         openPrompt.resolve(message.response);
         openPrompts.delete(message.id);
+        pages.answered(message.id);
       }
 
       return;
     }
 
     const req = request as BackgroundRequestMessage;
+    // The site's tab, shown again when a prompt tab closes (Firefox for Android).
+    const siteTabId: number | undefined =
+      typeof sender?.tab?.id === 'number' ? sender.tab.id : undefined;
     if (!isNip07Method(req.method)) {
       throw new Error(`Not supported request method '${String(req.method)}'.`);
     }
@@ -1101,7 +1121,7 @@ export const initializeBackground = (
     try {
     let browserSessionData = await backgroundCommon.getBrowserSessionData();
     if (pendingUnlock || !browserSessionData) {
-      await waitForUnlock(req.host);
+      await waitForUnlock(req.host, siteTabId);
       browserSessionData = await backgroundCommon.getBrowserSessionData();
     }
     if (!browserSessionData) {
@@ -1110,7 +1130,7 @@ export const initializeBackground = (
 
     let currentIdentity = identityForSite(browserSessionData, req.host);
     if (pendingUnlock || !currentIdentity) {
-      await waitForUnlock(req.host);
+      await waitForUnlock(req.host, siteTabId);
       browserSessionData = await backgroundCommon.getBrowserSessionData();
       currentIdentity = browserSessionData
         ? identityForSite(browserSessionData, req.host)
@@ -1150,7 +1170,13 @@ export const initializeBackground = (
         if (permissionState === false) {
           throw new Error('Permission denied');
         }
-        const response = await askPermission(browserSessionData, currentIdentity, req, true);
+        const response = await askPermission(
+          browserSessionData,
+          currentIdentity,
+          req,
+          true,
+          siteTabId,
+        );
         if (['reject', 'reject-once'].includes(response)) {
           throw new Error('Permission denied');
         }
@@ -1170,8 +1196,8 @@ export const initializeBackground = (
 
       if (permissionState === undefined) {
         const response = isConsequenceMethod(req.method)
-            ? await askCard(browserSessionData, currentIdentity, req)
-            : await askPermission(browserSessionData, currentIdentity, req);
+            ? await askCard(browserSessionData, currentIdentity, req, siteTabId)
+            : await askPermission(browserSessionData, currentIdentity, req, false, siteTabId);
 
         if (['reject', 'reject-once'].includes(response)) {
           throw new Error('Permission denied');
@@ -1293,7 +1319,7 @@ export const initializeBackground = (
       const silent = bunkerSilence(error);
       await note(activityOutcome(error), silent ? (error as Error).message : undefined);
       if (silent) {
-        showSilenceNotice(silent, req.host, identityNick);
+        showSilenceNotice(pages, silent, req.host, identityNick);
       }
       throw error;
     }

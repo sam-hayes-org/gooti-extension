@@ -22,7 +22,7 @@ async window.nostr.nip44.decrypt(pubkey, ciphertext): string
 
 The repository is configured as monorepo to hold the extensions for Chrome and Firefox. 
 
-[Get the Firefox extension here!](https://addons.mozilla.org/en-US/firefox/addon/gooti/)
+[Get the Firefox extension here!](https://addons.mozilla.org/en-US/firefox/addon/gooti/) It also runs in Firefox for Android 128 or later.
 
 [Get the Chrome extension here!](https://chromewebstore.google.com/detail/gooti/cpcnmacmpalecmijkbcajanpdlcgjpgj)
 
@@ -61,6 +61,26 @@ then
 2. click "This Firefox" on the left
 3. click on "Load Temporary Add-on..."
 4. select the `dist/firefox` folder
+
+### On Firefox for Android
+
+1. On the phone, enable USB debugging (Developer options) and, in Firefox for Android's settings, "Remote debugging via USB".
+2. Connect the phone to the computer by USB.
+3. Get the device id with `adb devices`.
+4. Build and run:
+
+```
+npm run build:firefox
+npx web-ext run -t firefox-android --adb-device <id> --firefox-apk org.mozilla.firefox --adb-remove-old-artifacts -s dist/firefox
+```
+
+Notes:
+
+- This installs Gooti temporarily in a temporary profile. Closing Firefox on the phone ends the session, and Gooti is gone.
+- `web-ext` reloads the add-on when `dist/firefox` is rebuilt.
+- Over WLAN instead of USB (Android 11 or later, phone and computer on the same network): turn on "Wireless debugging" in Developer options. The first time, pair the computer: under Wireless debugging, tap "Pair device with pairing code" and run `adb pair <ip>:<pairing port>` with the code shown. Then find the phone with `adb mdns services` (the `_adb-tls-connect` line), run `adb connect <ip>:<port>`, and use that `<ip>:<port>` as the `--adb-device` id.
+- `--adb-remove-old-artifacts` deletes the files that earlier runs left on the phone (`/data/local/tmp/web-ext-artifacts-*`).
+- For the console and errors, open `about:debugging` in Firefox on the desktop, choose the phone, then Gooti → Inspect.
 
 ---
 
