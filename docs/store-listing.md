@@ -48,6 +48,7 @@ Gooti signs Nostr events for websites through NIP-07, without giving them your k
 - Write down twelve words. Enter them in Gooti on another browser or in Gooti Desktop, and they share your identities.
 - **Devices** lists every browser and desktop that uses your backup, and when each last backed up.
 - Prefer no relays? Export to a file and import it in another browser.
+- Gooti also works in Firefox for Android (Firefox 128 or later): the same identities and backup, on your phone.
 
 **Keys in the browser, on Gooti Desktop, or on a bunker**
 
@@ -92,6 +93,7 @@ into `release/` (not in git); the captions are in `release/amo-captions.txt`.
 | Homepage, support site | https://getgooti.com | https://getgooti.com |
 | Categories | Social & Communication, Privacy & Security | Social & Communication |
 | Tags | from AMO's list, e.g. privacy, security | none |
+| Compatibility | Firefox and Firefox for Android (check 'Firefox for Android' when uploading the version) | Firefox only |
 
 ### Release notes 2.1.0 (live 2026-11-20)
 
@@ -108,6 +110,27 @@ Fixed
 - Activity shows the reason when a bunker refuses a request.
 ```
 
+### Release notes 2.2.0 (proposed 2026-11-25)
+
+Firefox Add-ons:
+
+```
+New
+- Gooti now runs on your phone, in Firefox for Android (Firefox 128 or later), with the same identities and backup. What opens as a small window on desktop (unlock, choosing an identity, permission prompts) opens as a tab there and closes when you answer. Closing the tab without a choice refuses the request once. The toolbar popup fills the screen; swipe back or tap Back to close it. Prompts now fit small screens.
+
+Changed
+- Switching between Identities, Sites, Activity, Settings and Info no longer adds browser history entries, so Back leaves the popup.
+- New name in the add-on list: "Gooti – Nostr Signer, Identities & Backup". Same add-on, same identities.
+```
+
+Chrome Web Store (without the Android entry, which does not apply there):
+
+```
+Changed
+- Switching between Identities, Sites, Activity, Settings and Info no longer adds browser history entries, so Back leaves the popup.
+- New name in the add-on list: "Gooti – Nostr Signer, Identities & Backup". Same add-on, same identities.
+```
+
 ### Notes to reviewer (2.1.0)
 
 Rebuild steps for the source zip: Node.js 26 (built with 26.13.0, npm 11.20.0), bash and jq; `npm ci`,
@@ -120,7 +143,13 @@ data collection), the changes in the version, and how to test without an account
 
 https://chromewebstore.google.com/detail/gooti/cpcnmacmpalecmijkbcajanpdlcgjpgj
 
-Not recorded yet. The Chrome name comes from the manifest (`projects/chrome/public/manifest.json`):
-`Gooti - Nostr Identity Manager & Signer`, summary `Manage and switch between multiple identities while
-interacting with Nostr apps`. Record the store's description and screenshots here, and bring the name in
-line with the Firefox listing in the next release.
+Chrome takes the name and summary from the manifest (`projects/chrome/public/manifest.json`), so they
+change only with a new version's zip. Live with 2.1.0: `Gooti - Nostr Identity Manager & Signer`, summary
+`Manage and switch between multiple identities while interacting with Nostr apps`. In the manifest for
+2.2.0 (summary at most 132 characters):
+
+- Name: `Gooti – Nostr Signer, Identities & Backup`
+- Summary: `Nostr signer (NIP-07): an identity per site, one encrypted backup for every device, keys on Gooti Desktop or a bunker.`
+
+The Firefox manifest carries the same two texts; they show in Firefox's add-on list, while the AMO listing
+name and summary are set on the store. Record the Chrome store's description and screenshots here.

@@ -6,6 +6,7 @@
   <a
     class="tab"
     routerLink="/home/identities"
+    [replaceUrl]="true"
     routerLinkActive="active"
     title="Identities"
   >
@@ -15,6 +16,7 @@
   <a
     class="tab"
     routerLink="/home/sites"
+    [replaceUrl]="true"
     routerLinkActive="active"
     title="Sites"
   >
@@ -24,6 +26,7 @@
   <a
     class="tab"
     routerLink="/home/activity"
+    [replaceUrl]="true"
     routerLinkActive="active"
     title="Activity"
   >
@@ -33,13 +36,20 @@
   <a
     class="tab"
     routerLink="/home/settings"
+    [replaceUrl]="true"
     routerLinkActive="active"
     title="Settings"
   >
     <i class="bi bi-gear"></i>
   </a>
 
-  <a class="tab" routerLink="/home/info" routerLinkActive="active" title="Info">
+  <a
+    class="tab"
+    routerLink="/home/info"
+    [replaceUrl]="true"
+    routerLinkActive="active"
+    title="Info"
+  >
     <i class="bi bi-info-circle"></i>
   </a>
 </div>

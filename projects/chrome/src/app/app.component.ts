@@ -15,6 +15,7 @@ import {
   StartupService,
   StorageService,
   BackupNoticeComponent,
+  canOpenWindows,
 } from '@common';
 import { getNewStorageServiceConfig } from './common/data/get-new-storage-service-config';
 import browser from 'webextension-polyfill';
@@ -98,9 +99,16 @@ export class AppComponent implements OnInit {
       this.#document.body.style.height = '100%';
       this.message =
         'Unlock Gooti and select an identity before closing this window!';
-    } else {
+    } else if (canOpenWindows()) {
       this.#document.body.style.width = '375px';
       this.#document.body.style.height = '600px';
+    } else {
+      // Firefox for Android shows the toolbar popup full screen.
+      const root = this.#document.documentElement;
+      root.style.width = '100%';
+      root.style.height = '100%';
+      this.#document.body.style.width = '100%';
+      this.#document.body.style.height = '100%';
     }
 
     this.#startup.startOver(getNewStorageServiceConfig(), startupDetails);

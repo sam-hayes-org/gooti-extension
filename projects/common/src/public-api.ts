@@ -5,6 +5,8 @@
 // Common
 export * from './lib/common/nav-component';
 export * from './lib/common/sleep';
+export * from './lib/common/close-page';
+export * from './lib/common/single-entry-location';
 
 // Helpers
 export * from './lib/helpers/crypto-helper';
