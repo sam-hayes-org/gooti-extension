@@ -29,8 +29,7 @@ A Nostr signer (NIP-07) that gives every site its own identity, keeps all identi
 
 ### Description (limited Markdown, no headings)
 
-Live (seen 2026-11-26): the text below without the Firefox for Android line, which is proposed
-(2026-11-25) and still to be added on the store.
+Live (seen 2026-11-26):
 
 ```
 Gooti signs Nostr events for websites through NIP-07, without giving them your keys. You see which site asks, and you decide.
