@@ -13,25 +13,24 @@ https://addons.mozilla.org/en-US/firefox/addon/gooti/ (edit: Developer Hub → G
 
 ### Name (at most 50 characters)
 
-- Live until at least 2026-11-20: `Gooti - Nostr Identity Manager and Signer`
-- Proposed 2026-11-20:
+Live (seen 2026-11-26):
 
-  ```
-  Gooti – Nostr Signer, Identities & Backup
-  ```
+```
+Gooti – Nostr Signer, Identities & Backup
+```
 
 ### Summary (at most 250 characters, plain text)
 
-- Live until at least 2026-11-20: `Manage and switch between multiple identities while interacting with Nostr apps`
-- Proposed 2026-11-20:
+Live (seen 2026-11-26):
 
-  ```
-  A Nostr signer (NIP-07) that gives every site its own identity, keeps all identities in one encrypted backup for every browser and desktop, and can keep keys off the browser on Gooti Desktop or a bunker.
-  ```
+```
+A Nostr signer (NIP-07) that gives every site its own identity, keeps all identities in one encrypted backup for every browser and desktop, and can keep keys off the browser on Gooti Desktop or a bunker.
+```
 
 ### Description (limited Markdown, no headings)
 
-Live until at least 2026-11-20: empty. Proposed 2026-11-20:
+Live (seen 2026-11-26): the text below without the Firefox for Android line, which is proposed
+(2026-11-25) and still to be added on the store.
 
 ```
 Gooti signs Nostr events for websites through NIP-07, without giving them your keys. You see which site asks, and you decide.
@@ -72,8 +71,12 @@ The abbreviation lines at the end do not show; they explain the terms on hover.
 
 ### Screenshots (1280x800)
 
-Live until at least 2026-11-20: one, "Gooti on getgooti.com" (the 1280x800 preview). Proposed 2026-11-20:
-these five, in this order, and the old one removed. Rendered by `../gooti-website/tools/amo-screenshots.py`
+Live (seen 2026-11-26): six, all 1280x800, with these captions: "Gooti on getgooti.com" (the old
+preview), "Identity chooser, with "New site-only identity"", ""Publish this note" request", "Identities with
+the site identity at the top", "Passphrase dialog", "Bunker setup in the extension, next to the Gooti
+Desktop approval window".
+
+Proposed 2026-11-20: these five, in this order, and the old one removed. Rendered by `../gooti-website/tools/amo-screenshots.py`
 into `release/` (not in git); the captions are in `release/amo-captions.txt`.
 
 | # | File | Caption |
@@ -86,14 +89,14 @@ into `release/` (not in git); the captions are in `release/amo-captions.txt`.
 
 ### Other fields
 
-| Field | Should be | Live on 2026-11-20 |
+| Field | Should be | Live on 2026-11-26 |
 |---|---|---|
-| License | MIT | MPL-2.0 (wrong since 2.0.0) |
-| Privacy policy | https://getgooti.com/privacy.html | none |
+| License | MIT | MIT for 2.2.0 (2.0.0 and 2.1.0 keep MPL-2.0) |
+| Privacy policy | https://getgooti.com/privacy.html | https://getgooti.com/privacy.html (a link) |
 | Homepage, support site | https://getgooti.com | https://getgooti.com |
-| Categories | Social & Communication, Privacy & Security | Social & Communication |
-| Tags | from AMO's list, e.g. privacy, security | none |
-| Compatibility | Firefox and Firefox for Android (check 'Firefox for Android' when uploading the version) | Firefox only |
+| Categories | Social & Communication, Privacy & Security | Social & Communication, Privacy & Security |
+| Tags | from AMO's list, e.g. privacy, security | password manager, privacy, security, social media |
+| Compatibility | Firefox and Firefox for Android (check 'Firefox for Android' when uploading the version) | Firefox 109+, Firefox for Android 128+ (since 2.2.0) |
 
 ### Release notes 2.1.0 (live 2026-11-20)
 
@@ -110,9 +113,9 @@ Fixed
 - Activity shows the reason when a bunker refuses a request.
 ```
 
-### Release notes 2.2.0 (proposed 2026-11-25)
+### Release notes 2.2.0
 
-Firefox Add-ons:
+Firefox Add-ons (live 2026-11-26):
 
 ```
 New
@@ -123,7 +126,8 @@ Changed
 - New name in the add-on list: "Gooti – Nostr Signer, Identities & Backup". Same add-on, same identities.
 ```
 
-Chrome Web Store (without the Android entry, which does not apply there):
+Chrome Web Store (submitted with 2.2.0 on 2026-11-26, in review; without the Android entry, which does not
+apply there):
 
 ```
 Changed
@@ -131,10 +135,10 @@ Changed
 - New name in the add-on list: "Gooti – Nostr Signer, Identities & Backup". Same add-on, same identities.
 ```
 
-### Notes to reviewer (2.1.0)
+### Notes to reviewer
 
 Rebuild steps for the source zip: Node.js 26 (built with 26.13.0, npm 11.20.0), bash and jq; `npm ci`,
-`npm run build:firefox`; `dist/firefox` matches the submitted zip file for file (checked for 2.1.0). Then
+`npm run build:firefox`; `dist/firefox` matches the submitted zip file for file (checked for 2.1.0 and 2.2.0). Then
 what the add-on does (NIP-07 signer; content script on all sites only for `window.nostr`; permissions
 `storage` and `activeTab`; WebSocket only to the user's Nostr relays, everything end-to-end encrypted; no
 data collection), the changes in the version, and how to test without an account.
@@ -145,8 +149,8 @@ https://chromewebstore.google.com/detail/gooti/cpcnmacmpalecmijkbcajanpdlcgjpgj
 
 Chrome takes the name and summary from the manifest (`projects/chrome/public/manifest.json`), so they
 change only with a new version's zip. Live with 2.1.0: `Gooti - Nostr Identity Manager & Signer`, summary
-`Manage and switch between multiple identities while interacting with Nostr apps`. In the manifest for
-2.2.0 (summary at most 132 characters):
+`Manage and switch between multiple identities while interacting with Nostr apps`. In the manifest of
+2.2.0, submitted 2026-11-26 and in review (summary at most 132 characters):
 
 - Name: `Gooti – Nostr Signer, Identities & Backup`
 - Summary: `Nostr signer (NIP-07): an identity per site, one encrypted backup for every device, keys on Gooti Desktop or a bunker.`

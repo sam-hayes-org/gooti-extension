@@ -94,7 +94,7 @@ user what needs remaking:
   are rendered by `../gooti-website/tools/amo-screenshots.py` from the website's screenshots, so
   regenerate those first.
 - **Release notes**: condensed from the version's section in `CHANGELOG.md`, for users, not developers.
-- **Listing details**: license MIT (Firefox still showed MPL-2.0 on 2026-11-20), privacy policy
+- **Listing details**: license MIT (set per version on Firefox: check it on every upload), privacy policy
   https://getgooti.com/privacy.html, homepage https://getgooti.com.
 
 The release zips (`release/gooti-chrome-<v>.zip`, `gooti-firefox-<v>.zip`, and `gooti-source-<v>.zip`,
