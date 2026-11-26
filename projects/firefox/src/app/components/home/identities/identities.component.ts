@@ -9,6 +9,7 @@ import {
 import { Router } from '@angular/router';
 import {
   activeTabHost,
+  closeGootiPage,
   ConfirmComponent,
   DesktopPairingComponent,
   Identity_DECRYPTED,
@@ -83,7 +84,7 @@ export class IdentitiesComponent implements OnInit {
       this.host = this.#startup.startupDetails.host ?? null;
       this.hostReady = true;
       if (this.siteIdentity) {
-        window.close();
+        void closeGootiPage();
       }
       return;
     }
@@ -97,7 +98,7 @@ export class IdentitiesComponent implements OnInit {
 
   onClickSiteIdentity(identity: Identity_DECRYPTED) {
     if (this.fromBackground) {
-      window.close();
+      void closeGootiPage();
       return;
     }
     this.#router.navigateByUrl(`/edit-identity/${identity.id}/home`);
@@ -136,7 +137,7 @@ export class IdentitiesComponent implements OnInit {
       });
       await this.storage.loadBrowserSessionData();
       if (this.fromBackground) {
-        window.close();
+        void closeGootiPage();
         return;
       }
       this.toast()?.show(SITE_RELOAD_HINT);

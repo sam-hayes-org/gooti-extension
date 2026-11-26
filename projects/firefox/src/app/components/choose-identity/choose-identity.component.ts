@@ -6,6 +6,7 @@ import {
   viewChild,
 } from '@angular/core';
 import {
+  closeGootiPage,
   Identity_DECRYPTED,
   IdentityRowComponent,
   identityForSite,
@@ -52,7 +53,7 @@ export class ChooseIdentityComponent implements OnInit {
   ngOnInit(): void {
     this.host = this.#startup.startupDetails.host ?? null;
     if (this.siteIdentity) {
-      window.close();
+      void closeGootiPage();
     }
   }
 
@@ -87,7 +88,7 @@ export class ChooseIdentityComponent implements OnInit {
         identityId,
       });
       await this.storage.loadBrowserSessionData();
-      window.close();
+      void closeGootiPage();
     } catch (error) {
       console.error(error);
       this.toast()?.show('Could not select this identity');

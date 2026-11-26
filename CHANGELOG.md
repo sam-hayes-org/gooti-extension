@@ -2,8 +2,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Firefox for Android (Firefox 128 or later). The Firefox manifest declares `gecko_android` with `strict_min_version` 128.0. Android has no popup windows, so the windows Gooti opens for a site (unlock and choose an identity, and permission prompts such as "Read public key" and "Sign ...") open as a tab there. After an answer the tab closes and the site's tab comes back; closing the tab without a choice counts like closing the window on desktop: the request is refused once and nothing is remembered. The notices when Gooti Desktop or a bunker does not answer are not shown on Android; the site still gets the error, and Activity shows the reason. The toolbar popup fills the screen; swiping back or Firefox's Back button closes it from any screen. Prompts also fit small screens now. Desktop Chrome and Firefox behave as before.
+
 ### Changed
 
+- Switching between the main screens (Identities, Sites, Activity, Settings, Info) no longer adds browser history entries, so Back leaves the popup instead of stepping through the screens you visited.
 - The extension's name and description in the browser's add-on list: "Gooti – Nostr Signer, Identities & Backup", "Nostr signer (NIP-07): an identity per site, one encrypted backup for every device, keys on Gooti Desktop or a bunker."
 
 ## [2.1.0] - 2026-11-20

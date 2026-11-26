@@ -7,6 +7,8 @@ import {
   DESKTOP_RETIRED_KEY,
 } from '../nip46/client';
 import { BackgroundCommon } from './background-common';
+import { TabPages, TabsApi } from './gooti-pages';
+import { UNLOCK_DISMISSED } from '../activity/log';
 import { NostrHelper } from '../helpers/nostr-helper';
 import { BUNKER_NOT_CONNECTED } from '../nip46/client';
 import { PermissionCardSnapshot } from './permission-card';
@@ -331,10 +333,15 @@ class Harness extends BackgroundCommon {
   }
 }
 
+/** The listener of the background under test: each describe block starts its own. */
+let currentListener: MessageListener | undefined;
+/** Who sends the message: a site's content script has a tab. */
+let currentSender: unknown = {};
+
 function dispatch(message: unknown): Promise<unknown> {
-  const listener = listeners[0];
+  const listener = currentListener ?? listeners[0];
   return new Promise((resolve, reject) => {
-    listener(message, {}, (response) => {
+    listener(message, currentSender, (response) => {
       if (
         response &&
         typeof response === 'object' &&
@@ -386,6 +393,7 @@ function latestPopupId(): string {
 
 describe('shared vault unlock', () => {
   const pubkey = NostrHelper.pubkeyFromPrivkey(PRIVKEY);
+  let windowListener: MessageListener;
 
   beforeAll(() => {
     const chrome = testChrome();
@@ -422,9 +430,12 @@ describe('shared vault unlock', () => {
       nip44Encrypt: answered('nip44.encrypt'),
       nip44Decrypt: answered('nip44.decrypt'),
     } as unknown as BunkerForwarder);
+    windowListener = listeners[listeners.length - 1];
   });
 
   beforeEach(() => {
+    currentListener = windowListener;
+    currentSender = {};
     created.length = 0;
     storedPermissions.length = 0;
     forwarded.length = 0;
@@ -1263,5 +1274,218 @@ describe('shared vault unlock', () => {
     await expectAsync(pending).toBeResolvedTo(bobPub);
     expect(boundTo('primal.net')).toBe('id-bob');
     expect(session.sites).toEqual(['site-primal']);
+  });
+});
+
+/** `browser.tabs` on Firefox for Android: records tabs and lets a test close them. */
+class TestTabs implements TabsApi {
+  readonly urls: string[] = [];
+  readonly ids: number[] = [];
+  readonly removed: number[] = [];
+  readonly shown: number[] = [];
+  #next = 100;
+  #listeners: ((tabId: number) => void)[] = [];
+
+  reset(): void {
+    this.urls.length = 0;
+    this.ids.length = 0;
+    this.removed.length = 0;
+    this.shown.length = 0;
+  }
+
+  create(properties: { url: string }): Promise<{ id?: number }> {
+    const id = this.#next++;
+    this.urls.push(properties.url);
+    this.ids.push(id);
+    return Promise.resolve({ id });
+  }
+
+  remove(tabId: number): Promise<void> {
+    this.removed.push(tabId);
+    this.close(tabId);
+    return Promise.resolve();
+  }
+
+  update(tabId: number): Promise<unknown> {
+    this.shown.push(tabId);
+    return Promise.resolve();
+  }
+
+  onRemoved = {
+    addListener: (listener: (tabId: number) => void) => {
+      this.#listeners.push(listener);
+    },
+  };
+
+  getURL(path: string): string {
+    return `moz-extension://gooti/${path}`;
+  }
+
+  keepAlive(): Promise<unknown> {
+    return Promise.resolve();
+  }
+
+  close(tabId: number): void {
+    for (const listener of this.#listeners) {
+      listener(tabId);
+    }
+  }
+
+  latest(): number {
+    return this.ids[this.ids.length - 1];
+  }
+
+  latestId(): string {
+    return popupId(this.urls[this.urls.length - 1]);
+  }
+}
+
+describe('prompts as tabs (Firefox for Android)', () => {
+  const pubkey = NostrHelper.pubkeyFromPrivkey(PRIVKEY);
+  const SITE_TAB = 7;
+  const tabs = new TestTabs();
+  let tabListener: MessageListener;
+
+  beforeAll(() => {
+    const chrome = testChrome();
+    chrome.runtime.getURL = (path: string) => `https://gooti.test/${path}`;
+    chrome.runtime.onMessage = {
+      addListener(listener: MessageListener) {
+        listeners.push(listener);
+      },
+    };
+    const answered = (method: string) => async () => {
+      forwarded.push(method);
+      if (forwardError) {
+        throw forwardError;
+      }
+      return { id: 'from-bunker' };
+    };
+    initializeBackground(
+      new Harness(),
+      {
+        signEvent: answered('signEvent'),
+        nip04Encrypt: answered('nip04.encrypt'),
+        nip04Decrypt: answered('nip04.decrypt'),
+        nip44Encrypt: answered('nip44.encrypt'),
+        nip44Decrypt: answered('nip44.decrypt'),
+      } as unknown as BunkerForwarder,
+      new TabPages(tabs),
+    );
+    tabListener = listeners[listeners.length - 1];
+  });
+
+  beforeEach(() => {
+    currentListener = tabListener;
+    currentSender = { tab: { id: SITE_TAB } };
+    created.length = 0;
+    storedPermissions.length = 0;
+    forwarded.length = 0;
+    forwardError = undefined;
+    forgetSilenceNotices();
+    session = undefined;
+    tabs.reset();
+  });
+
+  it('opens the unlock page as a tab, not a window', async () => {
+    const pending = nip07();
+    await flush();
+
+    expect(created).toEqual([]);
+    expect(tabs.urls.length).toBe(1);
+    expect(tabs.urls[0]).toContain('index.html?source=background&id=');
+
+    session = unlockedSession();
+    tabs.close(tabs.latest());
+    await expectAsync(pending).toBeResolvedTo(pubkey);
+    expect(tabs.shown).toEqual([SITE_TAB]);
+  });
+
+  it('fails the request when the unlock tab closes before the site has an identity', async () => {
+    const pending = nip07();
+    await flush();
+
+    tabs.close(tabs.latest());
+    await expectAsync(pending).toBeRejectedWithError(UNLOCK_DISMISSED);
+  });
+
+  it('ignores the unlock page answering after its tab closed', async () => {
+    const pending = nip07();
+    await flush();
+    const id = tabs.latestId();
+
+    session = unlockedSession();
+    tabs.close(tabs.latest());
+    await expectAsync(pending).toBeResolvedTo(pubkey);
+    await expectAsync(dispatch({ id, response: 'locked' })).toBeRejected();
+  });
+
+  it('closes the permission tab after an answer and shows the site again', async () => {
+    session = sessionWithoutPermission();
+    const pending = nip07();
+    await flush();
+    expect(tabs.urls[0]).toContain('prompt.html?method=getPublicKey');
+    const tab = tabs.latest();
+
+    await dispatch({ id: tabs.latestId(), response: 'approve' });
+    await expectAsync(pending).toBeResolvedTo(pubkey);
+    expect(tabs.removed).toEqual([tab]);
+    expect(tabs.shown).toEqual([SITE_TAB]);
+    expect(storedPermissions).toEqual(['primal.net:getPublicKey:allow:']);
+  });
+
+  it('fails the request once when the permission tab closes without a choice', async () => {
+    session = sessionWithoutPermission();
+    const first = nip07();
+    await flush();
+
+    tabs.close(tabs.latest());
+    await expectAsync(first).toBeRejectedWithError('Permission denied');
+    expect(storedPermissions).toEqual([]);
+
+    const second = nip07();
+    await flush();
+    expect(tabs.urls.length).toBe(2);
+    await dispatch({ id: tabs.latestId(), response: 'approve-once' });
+    await expectAsync(second).toBeResolvedTo(pubkey);
+  });
+
+  it('fails a card once when its tab closes without a choice', async () => {
+    session = sessionWithoutPermission();
+    const pending = dispatch(note('a'));
+    await flush();
+    expect(tabs.urls[0]).toContain('card=1');
+
+    tabs.close(tabs.latest());
+    await expectAsync(pending).toBeRejectedWithError('Permission denied');
+    expect(storedPermissions).toEqual([]);
+    expect(tabs.shown).toEqual([SITE_TAB]);
+  });
+
+  it('closes the card tab after an answer', async () => {
+    session = sessionWithoutPermission();
+    const pending = dispatch(note('a'));
+    await flush();
+    const tab = tabs.latest();
+    const id = tabs.latestId();
+    const snapshot = (await dispatch({ type: 'card-ready', id })) as PermissionCardSnapshot;
+    await dispatch({ type: 'card-shown', id, count: snapshot.lines.length });
+
+    await dispatch({ id, response: 'approve-once' });
+    const signed = (await pending) as { sig?: string };
+    expect(signed.sig).toBeDefined();
+    expect(tabs.removed).toEqual([tab]);
+    expect(tabs.shown).toEqual([SITE_TAB]);
+  });
+
+  it('opens no notice tab when Gooti Desktop does not answer', async () => {
+    session = desktopSession();
+    forwardError = new Error(DESKTOP_DID_NOT_ANSWER);
+
+    await expectAsync(dispatch(note('first'))).toBeRejectedWithError(DESKTOP_DID_NOT_ANSWER);
+    await flush();
+
+    expect(tabs.urls).toEqual([]);
+    expect(created).toEqual([]);
   });
 });
